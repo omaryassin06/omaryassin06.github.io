@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { SmoothScroll } from "@/components/smooth-scroll";
+import { TransitionProvider } from "@/components/transition-provider";
+import { CustomCursor } from "@/components/custom-cursor";
+import { ThemeScript } from "@/components/theme-script";
 import "./globals.css";
 
 const satoshi = localFont({
@@ -32,9 +35,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${satoshi.variable} antialiased`}>
+    // suppressHydrationWarning: ThemeScript stamps data-theme on <html>
+    // before hydration, which React would otherwise flag as a mismatch.
+    <html
+      lang="en"
+      className={`${satoshi.variable} antialiased`}
+      suppressHydrationWarning
+    >
+      <head>
+        <ThemeScript />
+      </head>
       <body className="bg-background text-foreground">
-        <SmoothScroll>{children}</SmoothScroll>
+        <SmoothScroll>
+          <TransitionProvider>{children}</TransitionProvider>
+        </SmoothScroll>
+        <CustomCursor />
       </body>
     </html>
   );
