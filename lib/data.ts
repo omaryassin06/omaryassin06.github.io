@@ -211,9 +211,9 @@ export const projects: Project[] = [
     category: "Embedded systems",
     year: "Spring 2024",
     seed: "autobuggy-workbench",
-    image: "/images/autobuggy-hero-v2.jpg",
+    image: "/images/autobuggy-hero-v3.jpg",
     heroMedia: [
-      { image: "/images/autobuggy-hero-v2.jpg" },
+      { image: "/images/autobuggy-hero-v3.jpg" },
       { video: "/videos/autobuggy.mp4" },
     ],
     heroFit: "full", // portrait photo; a wide cover-crop would cut the buggy
