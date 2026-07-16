@@ -1,8 +1,8 @@
-# omaryassin06.github.io
+# omary-portfolio
 
 Personal portfolio of Omar Yassin — a portal-hub landing page that opens into themed dimensions: projects, about, hobbies, and contact.
 
-**Live:** [omaryassin06.github.io](https://omaryassin06.github.io)
+**Live:** [omaryassin06.github.io/omary-portfolio](https://omaryassin06.github.io/omary-portfolio/)
 
 ## Stack
 

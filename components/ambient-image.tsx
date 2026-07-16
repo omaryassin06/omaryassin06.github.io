@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { assetPath } from "@/lib/asset-path";
 
 /**
  * Full-bleed image that protects photos whose shape is far from their frame.
@@ -84,6 +85,7 @@ export function AmbientImage({
   measureRef?: RefObject<HTMLElement | null>;
   className?: string;
 }) {
+  const resolvedSrc = assetPath(src);
   const frameRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const aspect = useRef<number | null>(null);
@@ -220,7 +222,7 @@ export function AmbientImage({
           ? "to left"
           : "to top";
     const slice = {
-      backgroundImage: `url(${src})`,
+      backgroundImage: `url(${resolvedSrc})`,
       backgroundSize: horizontal ? "400% 100%" : "100% 400%",
       backgroundPosition:
         side === "start"
@@ -271,7 +273,7 @@ export function AmbientImage({
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               ref={imgRef}
-              src={src}
+              src={resolvedSrc}
               alt=""
               onLoad={(e) => readAspect(e.currentTarget)}
               className="h-full w-full object-cover object-top"
@@ -301,7 +303,7 @@ export function AmbientImage({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   ref={imgRef}
-                  src={src}
+                  src={resolvedSrc}
                   alt=""
                   onLoad={(e) => readAspect(e.currentTarget)}
                   className={`${photoMask} ${
@@ -317,7 +319,7 @@ export function AmbientImage({
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={src}
+                src={resolvedSrc}
                 alt=""
                 aria-hidden
                 className="absolute inset-0 h-full w-full scale-110 object-cover blur-[96px] saturate-[1.2]"
@@ -332,7 +334,7 @@ export function AmbientImage({
                       exactly. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={src}
+                    src={resolvedSrc}
                     alt=""
                     aria-hidden
                     className={`absolute blur-[28px] ${
@@ -343,7 +345,7 @@ export function AmbientImage({
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={src}
+                    src={resolvedSrc}
                     alt=""
                     aria-hidden
                     className={`absolute blur-[28px] ${
@@ -358,7 +360,7 @@ export function AmbientImage({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     ref={imgRef}
-                    src={src}
+                    src={resolvedSrc}
                     alt=""
                     onLoad={(e) => readAspect(e.currentTarget)}
                     className={`relative ${photoMask} ${

@@ -7,6 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useReducedMotion } from "motion/react";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { hobbies, hobbyImage, type Hobby, type HobbySlide } from "@/lib/data";
+import { assetPath } from "@/lib/asset-path";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -124,7 +125,7 @@ function HobbyPanel({ title, line, slides }: Hobby) {
                 />
               ) : (
                 <Image
-                  src={slide.image}
+                  src={assetPath(slide.image)}
                   alt={`${title} photo ${i + 1}`}
                   fill
                   sizes="(max-width: 640px) 78vw, 46vw"
@@ -202,6 +203,8 @@ function LoopingVideo({
   label: string;
   active: boolean;
 }) {
+  const resolvedSrc = assetPath(src);
+  const resolvedPoster = poster ? assetPath(poster) : undefined;
   const container = useRef<HTMLDivElement>(null);
   const videoA = useRef<HTMLVideoElement>(null);
   const videoB = useRef<HTMLVideoElement>(null);
@@ -265,8 +268,8 @@ function LoopingVideo({
   if (reduce) {
     return (
       <video
-        src={src}
-        poster={poster}
+        src={resolvedSrc}
+        poster={resolvedPoster}
         controls
         muted
         loop
@@ -285,8 +288,8 @@ function LoopingVideo({
         <video
           key={i}
           ref={ref}
-          src={src}
-          poster={i === 0 ? poster : undefined}
+          src={resolvedSrc}
+          poster={i === 0 ? resolvedPoster : undefined}
           muted
           playsInline
           disablePictureInPicture

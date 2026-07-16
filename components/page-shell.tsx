@@ -13,6 +13,7 @@ import { CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
 import { AmbientImage } from "@/components/ambient-image";
 import { useSmoothScroll } from "@/components/smooth-scroll";
 import { usePortalTransition } from "@/components/transition-provider";
+import { assetPath } from "@/lib/asset-path";
 import type { ProjectMedia, Theme } from "@/lib/data";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -308,6 +309,8 @@ function HeroVideo({
   label: string;
   active: boolean;
 }) {
+  const resolvedSrc = assetPath(src);
+  const resolvedPoster = poster ? assetPath(poster) : undefined;
   const front = useRef<HTMLVideoElement>(null);
   const back = useRef<HTMLVideoElement>(null);
   const reduce = useReducedMotion();
@@ -324,8 +327,8 @@ function HeroVideo({
   if (reduce) {
     return (
       <video
-        src={src}
-        poster={poster}
+        src={resolvedSrc}
+        poster={resolvedPoster}
         controls
         muted
         loop
@@ -341,7 +344,7 @@ function HeroVideo({
     <div className="absolute inset-0 overflow-hidden">
       <video
         ref={back}
-        src={src}
+        src={resolvedSrc}
         muted
         loop
         playsInline
@@ -352,8 +355,8 @@ function HeroVideo({
       />
       <video
         ref={front}
-        src={src}
-        poster={poster}
+        src={resolvedSrc}
+        poster={resolvedPoster}
         muted
         loop
         playsInline
