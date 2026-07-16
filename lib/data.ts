@@ -302,7 +302,7 @@ export const hobbies: Hobby[] = [
   },
   {
     title: "Skiing",
-    line: "Chasing first tracks at Tahoe.",
+    line: "Lake Tahoe Winters.",
     slides: [
       { video: "/videos/skiing-tahoe.mp4" },
       { image: "/images/skiing/tahoe-lake.jpg" },
