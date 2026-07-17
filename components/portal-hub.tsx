@@ -45,21 +45,6 @@ export function PortalHub() {
   const portalRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [interacted, setInteracted] = useState(false);
-  // Below lg the card is the short wide strip, where cover-cropping a
-  // portrait shows only a forehead — those viewports get the dimension's
-  // full-fit treatment. The desktop 3:4 card keeps auto/cover: its frame
-  // matches the portraits exactly, and full mode would feather their edges
-  // into blur for no reason. Effect-set (not render-read) so the SSG HTML
-  // hydrates cleanly; the brief cover-first paint matches the image's own
-  // load-in behavior.
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 1023px)");
-    const update = () => setCompact(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
 
   // Idle attract loop: the portal slowly cycles previews until the visitor
   // points at something, then it follows them.
@@ -119,12 +104,8 @@ export function PortalHub() {
       previewPosition: dimension.previewPosition,
       // The ghost replicates the clicked element, which only makes sense
       // when that element is the photo-bearing portal card, not the
-      // text-link fallback rect. It's a plain cover-crop img, so it must
-      // also be skipped when the compact card rendered the full-fit
-      // ambient composition — a crop popping over the whole-photo layout
-      // is exactly the glitch the ghost exists to prevent.
-      ghost:
-        Boolean(portalVisible) && !(compact && dimension.heroFit === "full"),
+      // text-link fallback rect.
+      ghost: Boolean(portalVisible),
     });
   };
 
@@ -213,17 +194,19 @@ export function PortalHub() {
           transition={{ duration: 0.9, delay: 0.25, ease }}
           className="lg:col-span-6 lg:col-start-7"
         >
-          {/* Mobile portal is width-driven (w-full + fixed height): the menu
-              already fills most of a phone screen, so the preview becomes a
-              short wide card underneath instead of the tall 3:4 portal —
-              which would overflow the viewport, and whose height-derived
-              width collapses to a sliver inside w-fit when a webview
-              resolves dvh/aspect-ratio oddly. Desktop keeps the tall
-              height-driven portal. */}
-          <div className="mx-auto w-full lg:w-fit lg:max-w-full">
+          {/* The portal stays a portrait 3:4 card at every viewport and
+              simply shrinks to fit — on phones the menu owns most of the
+              screen, so the card drops to ~24svh tall. Width and height
+              are BOTH explicit, derived from the same clamp (w = h * 3/4),
+              so the ratio holds by construction: no aspect-ratio or
+              max-width dependence, which is what once collapsed the card
+              to a text-width sliver in a webview. svh, not dvh, for the
+              same reason as the page-shell hero: the card must not change
+              size mid-scroll when mobile browser chrome collapses. */}
+          <div className="mx-auto w-fit max-w-full">
           <div
             ref={portalRef}
-            className="relative h-[clamp(160px,24dvh,280px)] w-full overflow-hidden rounded-3xl lg:aspect-[3/4] lg:h-[clamp(320px,62dvh,700px)] lg:w-auto lg:max-w-full"
+            className="relative h-[clamp(160px,24svh,280px)] w-[clamp(120px,18svh,210px)] overflow-hidden rounded-3xl lg:h-[clamp(320px,62svh,700px)] lg:w-[clamp(240px,46.5svh,525px)] lg:max-w-full"
           >
             {dimensions.map((dimension, i) => (
               <motion.div
@@ -235,7 +218,6 @@ export function PortalHub() {
               >
                 <AmbientImage
                   src={dimension.image}
-                  fit={compact ? dimension.heroFit : undefined}
                   coverPosition={dimension.previewPosition}
                   className="h-full w-full"
                 />
