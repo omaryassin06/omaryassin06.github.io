@@ -123,7 +123,7 @@ export function PortalHub() {
           </motion.span>
         </span>
       </h1>
-      <div className="mt-12 grid flex-1 grid-cols-1 items-center gap-12 lg:mt-8 lg:grid-cols-12">
+      <div className="mt-12 grid flex-1 grid-cols-1 items-center gap-10 lg:mt-8 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-5">
           <nav aria-label="Main">
             <ul className="space-y-3">
@@ -194,10 +194,17 @@ export function PortalHub() {
           transition={{ duration: 0.9, delay: 0.25, ease }}
           className="lg:col-span-6 lg:col-start-7"
         >
-          <div className="mx-auto w-fit max-w-full">
+          {/* Mobile portal is width-driven (w-full + fixed height): the menu
+              already fills most of a phone screen, so the preview becomes a
+              short wide card underneath instead of the tall 3:4 portal —
+              which would overflow the viewport, and whose height-derived
+              width collapses to a sliver inside w-fit when a webview
+              resolves dvh/aspect-ratio oddly. Desktop keeps the tall
+              height-driven portal. */}
+          <div className="mx-auto w-full lg:w-fit lg:max-w-full">
           <div
             ref={portalRef}
-            className="relative aspect-[3/4] h-[clamp(320px,62dvh,700px)] max-w-full overflow-hidden rounded-3xl"
+            className="relative h-[clamp(160px,24dvh,280px)] w-full overflow-hidden rounded-3xl lg:aspect-[3/4] lg:h-[clamp(320px,62dvh,700px)] lg:w-auto lg:max-w-full"
           >
             {dimensions.map((dimension, i) => (
               <motion.div
