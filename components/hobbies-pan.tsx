@@ -293,7 +293,9 @@ function LoopingVideo({
           muted
           playsInline
           disablePictureInPicture
-          preload="auto"
+          // Buffer only once the card scrolls into view — both seam-swap
+          // copies of every hobby clip otherwise download at page load.
+          preload={inView ? "auto" : "metadata"}
           aria-label={i === 0 ? label : undefined}
           aria-hidden={i === 0 ? undefined : true}
           className="absolute inset-0 h-full w-full object-cover"

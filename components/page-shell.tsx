@@ -319,7 +319,10 @@ function HeroVideo({
     for (const ref of [front, back]) {
       const video = ref.current;
       if (!video) continue;
-      if (active && !reduce) void video.play().catch(() => {});
+      // The blurred backdrop is display:none below lg — playing it there
+      // would decode a second full stream nobody sees.
+      const displayed = getComputedStyle(video).display !== "none";
+      if (active && !reduce && displayed) void video.play().catch(() => {});
       else video.pause();
     }
   }, [active, reduce]);
@@ -342,6 +345,13 @@ function HeroVideo({
 
   return (
     <div className="absolute inset-0 overflow-hidden">
+      {/* The blurred backdrop is desktop-only: a full-viewport video
+          re-filtered through blur every frame is the single most expensive
+          surface in the app, and phones (where Safari kills over-budget
+          pages) letterbox against the page's own theme color instead.
+          preload waits for the slide to be active — play() re-triggers
+          buffering on demand, so an inactive slide holds no media buffers
+          for a multi-MB clip. */}
       <video
         ref={back}
         src={resolvedSrc}
@@ -349,9 +359,9 @@ function HeroVideo({
         loop
         playsInline
         disablePictureInPicture
-        preload="auto"
+        preload={active ? "auto" : "metadata"}
         aria-hidden
-        className="absolute inset-0 h-full w-full scale-110 object-cover blur-[64px] saturate-[1.2]"
+        className="absolute inset-0 hidden h-full w-full scale-110 object-cover blur-[64px] saturate-[1.2] lg:block"
       />
       <video
         ref={front}
@@ -361,7 +371,7 @@ function HeroVideo({
         loop
         playsInline
         disablePictureInPicture
-        preload="auto"
+        preload={active ? "auto" : "metadata"}
         aria-label={label}
         className="absolute inset-0 h-full w-full object-contain"
       />

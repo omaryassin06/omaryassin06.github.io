@@ -45,6 +45,21 @@ export function PortalHub() {
   const portalRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
   const [interacted, setInteracted] = useState(false);
+  // Below lg the card is the short wide strip, where cover-cropping a
+  // portrait shows only a forehead — those viewports get the dimension's
+  // full-fit treatment. The desktop 3:4 card keeps auto/cover: its frame
+  // matches the portraits exactly, and full mode would feather their edges
+  // into blur for no reason. Effect-set (not render-read) so the SSG HTML
+  // hydrates cleanly; the brief cover-first paint matches the image's own
+  // load-in behavior.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 1023px)");
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   // Idle attract loop: the portal slowly cycles previews until the visitor
   // points at something, then it follows them.
@@ -104,8 +119,12 @@ export function PortalHub() {
       previewPosition: dimension.previewPosition,
       // The ghost replicates the clicked element, which only makes sense
       // when that element is the photo-bearing portal card, not the
-      // text-link fallback rect.
-      ghost: Boolean(portalVisible),
+      // text-link fallback rect. It's a plain cover-crop img, so it must
+      // also be skipped when the compact card rendered the full-fit
+      // ambient composition — a crop popping over the whole-photo layout
+      // is exactly the glitch the ghost exists to prevent.
+      ghost:
+        Boolean(portalVisible) && !(compact && dimension.heroFit === "full"),
     });
   };
 
@@ -216,6 +235,7 @@ export function PortalHub() {
               >
                 <AmbientImage
                   src={dimension.image}
+                  fit={compact ? dimension.heroFit : undefined}
                   coverPosition={dimension.previewPosition}
                   className="h-full w-full"
                 />

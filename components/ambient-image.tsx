@@ -54,11 +54,15 @@ const FULL_FLIP_HIGH = 1.03;
 // with city outlines still readable, and each deeper level is revealed by
 // a gradient mask further out, reaching the full wash at the frame edge.
 // `from`/`to` are gradient stops across the fill, seam to edge; the base
-// layer is unmasked.
+// layer is unmasked. The masked layers only render at lg+: each is a
+// full-frame GPU texture at device resolution, and stacking three per
+// side on a 3x phone display is enough for mobile Safari to kill the
+// page ("a problem repeatedly occurred") — one base layer per side reads
+// fine at phone size.
 const FULL_BLUR_RAMP: { blur: string; from?: number; to?: number }[] = [
   { blur: "blur-[12px]" },
-  { blur: "blur-[24px]", from: 12, to: 55 },
-  { blur: "blur-[48px]", from: 48, to: 88 },
+  { blur: "blur-[24px] max-lg:hidden", from: 12, to: 55 },
+  { blur: "blur-[48px] max-lg:hidden", from: 48, to: 88 },
 ];
 
 export function AmbientImage({
@@ -318,11 +322,14 @@ export function AmbientImage({
           ) : (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* Halved blur radius below lg: the filter pads its raster
+                  region by a multiple of the radius, and 96px at 3x device
+                  pixels is the deepest single texture in the app. */}
               <img
                 src={resolvedSrc}
                 alt=""
                 aria-hidden
-                className="absolute inset-0 h-full w-full scale-110 object-cover blur-[96px] saturate-[1.2]"
+                className="absolute inset-0 h-full w-full scale-110 object-cover blur-[96px] saturate-[1.2] max-lg:blur-[48px]"
               />
               <div className="absolute inset-0 flex items-center justify-center">
                 <div

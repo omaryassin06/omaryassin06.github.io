@@ -12,6 +12,7 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AmbientImage } from "@/components/ambient-image";
+import { assetPath } from "@/lib/asset-path";
 
 type Payload = {
   rect: DOMRect;
@@ -187,7 +188,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
                 clicked element actually displayed the photo. */}
             {payload.ghost && (
               <motion.img
-                src={payload.image}
+                src={assetPath(payload.image)}
                 alt=""
                 initial={{ opacity: 1 }}
                 animate={{ opacity: 0 }}
