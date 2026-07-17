@@ -111,7 +111,11 @@ export function PortalHub() {
 
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-[1400px] flex-col px-4 pt-10 pb-12 sm:px-8 lg:pt-12">
-      <h1 className="text-[clamp(3rem,6.5vw,4.5rem)] font-medium tracking-tighter">
+      {/* Sub-lg, the whole hub scales as one system: type, pills, spacing,
+          and the portal card all track the viewport via clamps, so a
+          shrinking window shrinks everything proportionally instead of
+          leaving full-size text over a thumbnail card. lg+ is untouched. */}
+      <h1 className="text-[clamp(2.25rem,6.5vw,4.5rem)] font-medium tracking-tighter">
         <span className="block overflow-hidden pb-[0.08em]">
           <motion.span
             className="block leading-[0.98]"
@@ -123,7 +127,7 @@ export function PortalHub() {
           </motion.span>
         </span>
       </h1>
-      <div className="mt-12 grid flex-1 grid-cols-1 items-center gap-10 lg:mt-8 lg:grid-cols-12 lg:gap-12">
+      <div className="mt-[clamp(1.75rem,5svh,3rem)] grid flex-1 grid-cols-1 items-center gap-[clamp(1.25rem,4svh,2.5rem)] lg:mt-8 lg:grid-cols-12 lg:gap-12">
         <div className="lg:col-span-5">
           <nav aria-label="Main">
             <ul className="space-y-3">
@@ -141,7 +145,7 @@ export function PortalHub() {
                     onMouseLeave={scheduleRest}
                     onFocus={() => focus(i)}
                     onBlur={scheduleRest}
-                    className={`inline-block text-[clamp(2rem,3.6vw,3rem)] leading-none font-medium tracking-tighter transition-colors duration-300 ${
+                    className={`inline-block text-[clamp(1.625rem,4.2vw,2.75rem)] leading-none font-medium tracking-tighter transition-colors duration-300 lg:text-[clamp(2rem,3.6vw,3rem)] ${
                       interacted && active === i
                         ? "text-foreground"
                         : interacted
@@ -159,7 +163,7 @@ export function PortalHub() {
             initial={reduce ? false : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.38, ease }}
-            className="mt-12"
+            className="mt-[clamp(1.5rem,4svh,3rem)] lg:mt-12"
           >
             <p className="text-sm text-muted">Projects</p>
             <ul className="mt-4 flex flex-wrap gap-3">
@@ -174,7 +178,7 @@ export function PortalHub() {
                       onMouseLeave={scheduleRest}
                       onFocus={() => focus(index)}
                       onBlur={scheduleRest}
-                      className={`inline-block rounded-full border px-5 py-2.5 text-base transition-colors duration-300 ${
+                      className={`inline-block rounded-full border px-[clamp(0.875rem,1.6vw,1.25rem)] py-[clamp(0.45rem,0.9vw,0.625rem)] text-[clamp(0.8125rem,1.5vw,1rem)] transition-colors duration-300 lg:px-5 lg:py-2.5 lg:text-base ${
                         interacted && active === index
                           ? "border-foreground bg-foreground text-background"
                           : "border-foreground/20 hover:border-foreground"
@@ -195,18 +199,18 @@ export function PortalHub() {
           className="lg:col-span-6 lg:col-start-7"
         >
           {/* The portal stays a portrait 3:4 card at every viewport and
-              simply shrinks to fit — on phones the menu owns most of the
-              screen, so the card drops to ~24svh tall. Width and height
-              are BOTH explicit, derived from the same clamp (w = h * 3/4),
-              so the ratio holds by construction: no aspect-ratio or
-              max-width dependence, which is what once collapsed the card
-              to a text-width sliver in a webview. svh, not dvh, for the
-              same reason as the page-shell hero: the card must not change
-              size mid-scroll when mobile browser chrome collapses. */}
+              shrinks to fit. Width and height are BOTH explicit, derived
+              from the same clamp (w = h * 3/4, each min() term paired), so
+              the ratio holds by construction: no aspect-ratio or max-width
+              dependence, which is what once collapsed the card to a
+              text-width sliver in a webview. The width-bound min() term
+              keeps very narrow windows from overflowing horizontally. svh,
+              not dvh, per the page-shell hero rule: the card must not
+              change size mid-scroll when mobile browser chrome collapses. */}
           <div className="mx-auto w-fit max-w-full">
           <div
             ref={portalRef}
-            className="relative h-[clamp(160px,24svh,280px)] w-[clamp(120px,18svh,210px)] overflow-hidden rounded-3xl lg:h-[clamp(320px,62svh,700px)] lg:w-[clamp(240px,46.5svh,525px)] lg:max-w-full"
+            className="relative h-[clamp(180px,min(34svh,calc((100vw-2rem)*1.3333)),480px)] w-[clamp(135px,min(25.5svh,calc(100vw-2rem)),360px)] overflow-hidden rounded-3xl lg:h-[clamp(320px,62svh,700px)] lg:w-[clamp(240px,46.5svh,525px)] lg:max-w-full"
           >
             {dimensions.map((dimension, i) => (
               <motion.div
