@@ -34,6 +34,16 @@ type ScrollApi = {
    * anything geometry-locked to the scroll). Returns an unsubscribe.
    */
   onScroll: (cb: () => void) => () => void;
+  /**
+   * Instantly translate the scroll position by delta px, preserving any
+   * in-flight Lenis glide (the un-lerped remainder of the current
+   * gesture). Meant for callers whose visuals are invariant under the
+   * shift — the hobbies loop teleports by whole laps — so the jump never
+   * paints. NOTE: Lenis emits its scroll event synchronously inside the
+   * immediate scrollTo, so subscribers re-enter before this returns;
+   * callers must guard against re-entrancy.
+   */
+  shiftBy: (delta: number) => void;
 };
 
 const ScrollContext = createContext<ScrollApi>({
@@ -43,6 +53,7 @@ const ScrollContext = createContext<ScrollApi>({
     window.addEventListener("scroll", cb, { passive: true });
     return () => window.removeEventListener("scroll", cb);
   },
+  shiftBy: (delta) => window.scrollBy(0, delta),
 });
 
 export function useSmoothScroll() {
@@ -68,6 +79,12 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       anchors: { offset: -80 },
     });
     lenisRef.current = lenis;
+    // Dev-only handle for driving the scroll pipeline from the console /
+    // automated checks (headless panes freeze rAF between interactions, so
+    // tests pump lenis.raf manually). Never present in production builds.
+    if (process.env.NODE_ENV === "development") {
+      (window as unknown as { __lenis?: Lenis }).__lenis = lenis;
+    }
 
     // Lenis emits this synchronously after writing each frame's scroll
     // position (animated and native alike), so scroll-linked subscribers
@@ -82,6 +99,9 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       gsap.ticker.remove(tick);
       lenis.destroy();
       lenisRef.current = null;
+      if (process.env.NODE_ENV === "development") {
+        delete (window as unknown as { __lenis?: Lenis }).__lenis;
+      }
     };
   }, []);
 
@@ -140,7 +160,7 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       // Ease-in-out: the rise must gather speed from a standstill — an
       // ease-out curve launches at max velocity and reads as a jolt.
       lenis.scrollTo(y, {
-        duration: 1,
+        duration: 0.8,
         easing: (t: number) =>
           t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
       });
@@ -155,8 +175,36 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const shiftBy = useCallback((delta: number) => {
+    const lenis = lenisRef.current;
+    if (!lenis) {
+      window.scrollBy(0, delta);
+      return;
+    }
+    // The un-lerped remainder of the current gesture (wheel scrolls set
+    // targetScroll to the full destination and lerp animatedScroll toward
+    // it). Read BEFORE resize(): resize collapses target onto the actual
+    // scroll and would zero it. The immediate jump below also collapses
+    // it, so without re-arming, the flick that triggered the shift would
+    // die one frame in.
+    const pending = lenis.targetScroll - lenis.animatedScroll;
+    // Same staleness guard as scrollTo above: a stale cached limit would
+    // clamp the shifted target and land the jump visibly off-lap.
+    lenis.resize();
+    lenis.scrollTo(lenis.animatedScroll + delta, {
+      immediate: true,
+      force: true,
+    });
+    // Re-glide the remainder with Lenis's default lerp — indistinguishable
+    // from continued input. On touch Lenis is native passthrough, so
+    // pending is ~0 every frame and only the jump runs.
+    if (Math.abs(pending) > 1) {
+      lenis.scrollTo(lenis.animatedScroll + pending, { force: true });
+    }
+  }, []);
+
   return (
-    <ScrollContext.Provider value={{ scrollTo, onScroll }}>
+    <ScrollContext.Provider value={{ scrollTo, onScroll, shiftBy }}>
       {children}
     </ScrollContext.Provider>
   );

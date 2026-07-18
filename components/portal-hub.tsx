@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
+import { preload } from "react-dom";
 import { motion, useReducedMotion } from "motion/react";
 import { AmbientImage } from "@/components/ambient-image";
 import { usePortalTransition } from "@/components/transition-provider";
 import { projectImage, projects, sectionImage, sections } from "@/lib/data";
+import { assetPath } from "@/lib/asset-path";
 
 type Dimension = {
   href: string;
@@ -41,21 +43,47 @@ const ease = [0.16, 1, 0.3, 1] as const;
 
 export function PortalHub() {
   const reduce = useReducedMotion();
-  const { openPortal } = usePortalTransition();
+  const { openPortal, arriving } = usePortalTransition();
   const portalRef = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
+  // active + the preview it replaced: only those two mount an AmbientImage.
+  // Keeping all six mounted held six decoded full-res bitmaps alive for
+  // the whole session — the baseline every portal transition stacked its
+  // own overlay and destination hero on top of.
+  const [preview, setPreview] = useState({ active: 0, prev: 0 });
+  const active = preview.active;
   const [interacted, setInteracted] = useState(false);
 
-  // Idle attract loop: the portal slowly cycles previews until the visitor
-  // points at something, then it follows them.
+  const show = (index: number) =>
+    setPreview((current) =>
+      index === current.active
+        ? current
+        : { active: index, prev: current.active },
+    );
+
+  // Warm the HTTP cache for every preview so a direct click on a
+  // never-previewed item still expands with its photo ready — fetched,
+  // not decoded: undecoded cache entries cost no bitmap memory.
   useEffect(() => {
-    if (interacted || reduce) return;
+    for (const dimension of dimensions) {
+      preload(assetPath(dimension.image), { as: "image" });
+    }
+  }, []);
+
+  // Idle attract loop: the portal slowly cycles previews until the visitor
+  // points at something, then it follows them. Paused while the portal
+  // overlay covers the hub — a crossfade nobody can see would keep
+  // re-rendering under the expansion.
+  useEffect(() => {
+    if (interacted || reduce || arriving) return;
     const id = setInterval(
-      () => setActive((a) => (a + 1) % dimensions.length),
+      () => setPreview((current) => ({
+        active: (current.active + 1) % dimensions.length,
+        prev: current.active,
+      })),
       3600,
     );
     return () => clearInterval(id);
-  }, [interacted, reduce]);
+  }, [interacted, reduce, arriving]);
 
   // Reset runs on a short grace timer: hopping between adjacent items
   // cancels it, but drifting off the text in any direction returns the hub
@@ -65,7 +93,7 @@ export function PortalHub() {
   const focus = (index: number) => {
     if (resetTimer.current) clearTimeout(resetTimer.current);
     setInteracted(true);
-    setActive(index);
+    show(index);
   };
 
   const scheduleRest = () => {
@@ -226,11 +254,16 @@ export function PortalHub() {
                 transition={{ duration: 0.6, ease: "easeInOut" }}
                 className="absolute inset-0"
               >
-                <AmbientImage
-                  src={dimension.image}
-                  coverPosition={dimension.previewPosition}
-                  className="h-full w-full"
-                />
+                {/* Only the visible crossfade pair holds a decoded image;
+                    the other wrappers stay mounted but empty so the
+                    opacity animation state is preserved. */}
+                {(preview.active === i || preview.prev === i) && (
+                  <AmbientImage
+                    src={dimension.image}
+                    coverPosition={dimension.previewPosition}
+                    className="h-full w-full"
+                  />
+                )}
               </motion.div>
             ))}
           </div>

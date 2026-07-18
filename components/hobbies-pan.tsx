@@ -7,38 +7,120 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useReducedMotion } from "motion/react";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { hobbies, hobbyImage, type Hobby, type HobbySlide } from "@/lib/data";
+import { useSmoothScroll } from "@/components/smooth-scroll";
 import { assetPath } from "@/lib/asset-path";
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Pin length in loops of the card row. Practically infinite (tens of
+// thousands of scroll px); if someone does exhaust it, LAPS * lap ≡ 0
+// (mod lap) so the runout lands on the natural card arrangement and the
+// section simply unpins forward.
+const LAPS = 24;
+
 /**
- * Pinned section: vertical scroll drives a horizontal walk through the
- * hobby panels. Collapses to a static vertical stack under reduced motion.
+ * Pinned section: vertical scroll drives an endless horizontal walk
+ * through the hobby panels. Scrolling down loops the four cards forever —
+ * each card recycles from the left edge back to the right end of the row.
+ * Scrolling up is asymmetric: any whole laps already traveled are
+ * teleported away (a scroll jump by a multiple of the lap width, which the
+ * modulo positioning renders pixel-identically), so the rewind reaches the
+ * first card within one lap and then the pin releases into the page.
+ * Collapses to a static vertical stack under reduced motion.
  */
 export function HobbiesPan({ showIntro = true }: { showIntro?: boolean }) {
   const wrap = useRef<HTMLElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  const { shiftBy } = useSmoothScroll();
 
   useEffect(() => {
     if (reduce || !wrap.current || !track.current) return;
+    const trackEl = track.current;
     const ctx = gsap.context(() => {
-      const distance = () => track.current!.scrollWidth - window.innerWidth;
-      gsap.to(track.current, {
-        x: () => -distance(),
-        ease: "none",
-        scrollTrigger: {
-          trigger: wrap.current,
-          start: "top top",
-          end: () => `+=${distance()}`,
-          pin: true,
-          scrub: 1,
-          invalidateOnRefresh: true,
+      const cards = Array.from(trackEl.children) as HTMLElement[];
+      if (cards.length < 2) return;
+      const setters = cards.map((card) => gsap.quickSetter(card, "x", "px"));
+      let baseX: number[] = [];
+      let span = 0;
+      let lap = 0;
+      let lastScroll = 0;
+      let teleporting = false;
+
+      // offsetLeft ignores transforms, so re-measuring mid-pin (resize,
+      // breakpoint flip, rotation) needs no unwinding. Cards are uniform,
+      // so one span covers them all. At p = 0 the last card pre-wraps one
+      // slot off-left with its right edge at (track padding - gap) px:
+      // offscreen only while the track's px-* stays below its gap-*
+      // (16 < 24 mobile, 32 < 40 desktop today).
+      const measure = () => {
+        baseX = cards.map((card) => card.offsetLeft);
+        span = baseX[1] - baseX[0];
+        lap = span * cards.length;
+      };
+
+      // Wrap each card's natural position minus the pan offset into the
+      // window [S, S + lap). Every applied offset is -p plus a multiple of
+      // lap, so a scroll teleport by a multiple of lap repaints nothing.
+      const apply = (p: number) => {
+        const S = -span;
+        for (let i = 0; i < cards.length; i++) {
+          const wrapped = S + ((((baseX[i] - p - S) % lap) + lap) % lap);
+          setters[i](wrapped - baseX[i]);
+        }
+      };
+
+      const st = ScrollTrigger.create({
+        trigger: wrap.current,
+        start: "top top",
+        // measure() runs inside every refresh, before onRefresh, so lap
+        // and baseX are fresh whenever positions are re-applied.
+        end: () => {
+          measure();
+          return `+=${LAPS * lap}`;
+        },
+        pin: true,
+        onRefresh(self) {
+          lastScroll = self.scroll();
+          apply(Math.max(0, lastScroll - self.start));
+        },
+        onUpdate(self) {
+          const scroll = self.scroll();
+          const delta = scroll - lastScroll;
+          let p = scroll - self.start;
+          // The asymmetry: on the first upward motion carrying a lap or
+          // more of surplus, shift the scroll back by the whole laps.
+          // delta <= -2 filters Lenis's sub-pixel settle so a downward
+          // glide can't misfire; p >= lap guarantees the post-shift rewind
+          // is under one lap and the shift can't re-fire until the
+          // visitor loops forward again.
+          if (!teleporting && self.isActive && delta <= -2 && p >= lap) {
+            const surplus = lap * Math.floor(p / lap);
+            // shiftBy re-enters this handler synchronously (Lenis emits
+            // inside the immediate scrollTo); the flag routes that inner
+            // call through the plain-update branch.
+            teleporting = true;
+            shiftBy(-surplus);
+            teleporting = false;
+            p -= surplus;
+            lastScroll = scroll - surplus;
+          } else {
+            lastScroll = scroll;
+          }
+          apply(Math.max(0, p));
         },
       });
+      measure();
+      apply(Math.max(0, st.scroll() - st.start));
     }, wrap);
-    return () => ctx.revert();
-  }, [reduce]);
+    return () => {
+      const cards = Array.from(trackEl.children) as HTMLElement[];
+      ctx.revert();
+      // quickSetter writes bypass gsap.context tracking; clear by hand so
+      // a reduced-motion flip or unmount leaves no stray transforms.
+      gsap.set(cards, { clearProps: "transform" });
+    };
+  }, [reduce, shiftBy]);
 
   if (reduce) {
     return (
@@ -58,20 +140,24 @@ export function HobbiesPan({ showIntro = true }: { showIntro?: boolean }) {
   }
 
   return (
+    // overflow-hidden clips the recycled cards queued off-right. The track
+    // holds only the uniform hobby cards — the loop math needs equal spans,
+    // so no intro panel lives here (the sole consumer passes
+    // showIntro={false}; the prop still drives the reduced-motion heading).
+    // svh, not dvh, per the page-shell rule: the pinned row must not
+    // reflow when mobile browser chrome collapses mid-pin.
     <section ref={wrap} className="relative overflow-hidden">
-      <div ref={track} className="flex h-[100dvh] w-max items-center gap-6 px-4 sm:gap-10 sm:px-8">
-        {showIntro && (
-          <div className="w-[82vw] shrink-0 sm:w-[38vw]">
-            <h2 className="text-4xl font-medium tracking-tighter text-nowrap md:text-6xl">
-              Away from the keyboard
-            </h2>
-            <p className="mt-6 max-w-[36ch] text-lg text-muted">
-              The other things I keep getting better at.
-            </p>
-          </div>
-        )}
+      <div ref={track} className="flex h-[100svh] w-max items-center gap-6 px-4 sm:gap-10 sm:px-8">
         {hobbies.map((hobby) => (
-          <div key={hobby.title} className="w-[78vw] shrink-0 sm:w-[46vw]">
+          // Card size keys off ORIENTATION, not viewport width: a portrait
+          // iPad is wider than the sm: breakpoint but shaped like a phone,
+          // and desktop-sized 46vw cards float tiny in its tall pinned
+          // viewport. Portrait keeps the phone's big cards; landscape caps
+          // the width against svh so the media + caption always fit.
+          <div
+            key={hobby.title}
+            className="w-[78vw] shrink-0 landscape:w-[min(46vw,calc((100svh-9rem)*1.3333))]"
+          >
             <HobbyPanel {...hobby} />
           </div>
         ))}
@@ -113,7 +199,7 @@ function HobbyPanel({ title, line, slides }: Hobby) {
                   src={hobbyImage(slide)}
                   alt={`${title} placeholder photo ${i + 1}`}
                   fill
-                  sizes="(max-width: 640px) 78vw, 46vw"
+                  sizes="(orientation: portrait) 78vw, 46vw"
                   className="object-cover"
                 />
               ) : "video" in slide ? (
@@ -128,7 +214,7 @@ function HobbyPanel({ title, line, slides }: Hobby) {
                   src={assetPath(slide.image)}
                   alt={`${title} photo ${i + 1}`}
                   fill
-                  sizes="(max-width: 640px) 78vw, 46vw"
+                  sizes="(orientation: portrait) 78vw, 46vw"
                   className="object-cover"
                 />
               )}

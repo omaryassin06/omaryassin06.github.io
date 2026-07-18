@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePortalTransition } from "@/components/transition-provider";
 
 type Dot = {
   bx: number; // base position
@@ -61,6 +62,8 @@ function buildDots(width: number, height: number): Dot[] {
  */
 export function DotField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { arriving } = usePortalTransition();
+  const loopRef = useRef<{ start: () => void; stop: () => void } | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -155,20 +158,44 @@ export function DotField() {
     const observer = new ResizeObserver(onResize);
     observer.observe(canvas);
 
+    // Loop control lives behind a ref so the pause effect below can stop
+    // the spring/draw work while the portal overlay covers the hub — those
+    // are exactly the frames the clip-path expansion needs headroom on.
+    // (Hidden tabs need no listener: browsers suspend rAF there already.)
+    const startLoop = () => {
+      if (reduce || raf) return;
+      raf = requestAnimationFrame(step);
+    };
+    const stopLoop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    loopRef.current = { start: startLoop, stop: stopLoop };
+
     if (!reduce) {
       window.addEventListener("pointermove", onMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onLeave);
-      raf = requestAnimationFrame(step);
+      startLoop();
     }
 
     return () => {
-      cancelAnimationFrame(raf);
+      loopRef.current = null;
+      stopLoop();
       if (settleTimer) clearTimeout(settleTimer);
       observer.disconnect();
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
   }, []);
+
+  // Freeze under the overlay, resume when it clears (Back/forward lands on
+  // the still-mounted hub). The last painted frame simply persists.
+  useEffect(() => {
+    const loop = loopRef.current;
+    if (!loop) return;
+    if (arriving) loop.stop();
+    else loop.start();
+  }, [arriving]);
 
   return (
     <canvas

@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type RefObject,
 } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -50,20 +51,197 @@ const EXIT_AMBIENT = 0.4;
 const FULL_FLIP_LOW = 0.97;
 const FULL_FLIP_HIGH = 1.03;
 
-// Blur ramp for the "full" fills: the base level sits beside the photo
-// with city outlines still readable, and each deeper level is revealed by
-// a gradient mask further out, reaching the full wash at the frame edge.
+// ─── Wash layers ─────────────────────────────────────────────────────────
+// Every ambient underlay used to be a full-size element under a giant CSS
+// blur. The browser rasterizes such a layer at device resolution plus a
+// pad proportional to the radius, and re-rasterizes it whenever its layout
+// size changes — the scroll-linked hero band resizes every frame of the
+// rise, and the portal overlay clip-animates over the same stack, which is
+// exactly the combination that made mobile Safari kill the page ("a
+// problem repeatedly occurred"). A WashCanvas instead bakes the defocus
+// once into a tiny canvas raster and lets the compositor stretch it: the
+// width/height attributes pin the texture size no matter the CSS size
+// (unlike a scaled-up element, whose raster scale the browser derives from
+// the accumulated transform), so resizes and clips just re-sample a
+// texture a few dozen pixels wide, and the bilinear upsample contributes
+// its own free softening.
+//
+// backing = longest raster side in px; sigma = blur baked into that raster
+// (small numbers here read like the old 30-100px CSS radii after the
+// stretch). Tune these constants against before/after screenshots.
+const WASH_BACKDROP = { backing: 32, sigma: 1.5, saturate: 1.2 };
+const WASH_MIRROR = { backing: 128, sigma: 2 };
+
+// Wash ramp for the "full" fills: the base level sits beside the photo
+// with outlines still readable, and each deeper level is revealed by a
+// gradient mask further out, reaching the full wash at the frame edge.
 // `from`/`to` are gradient stops across the fill, seam to edge; the base
-// layer is unmasked. The masked layers only render at lg+: each is a
-// full-frame GPU texture at device resolution, and stacking three per
-// side on a 3x phone display is enough for mobile Safari to kill the
-// page ("a problem repeatedly occurred") — one base layer per side reads
-// fine at phone size.
-const FULL_BLUR_RAMP: { blur: string; from?: number; to?: number }[] = [
-  { blur: "blur-[12px]" },
-  { blur: "blur-[24px] max-lg:hidden", from: 12, to: 55 },
-  { blur: "blur-[48px] max-lg:hidden", from: 48, to: 88 },
+// layer is unmasked. The masked layers still only render at lg+ — their
+// gradient masks rasterize at layout size, and one base layer per side
+// reads fine at phone size.
+const WASH_RAMP: {
+  backing: number;
+  sigma: number;
+  visibility?: string;
+  from?: number;
+  to?: number;
+}[] = [
+  { backing: 96, sigma: 1 },
+  { backing: 64, sigma: 1.5, visibility: "max-lg:hidden", from: 12, to: 55 },
+  { backing: 32, sigma: 2, visibility: "max-lg:hidden", from: 48, to: 88 },
 ];
+
+/**
+ * Tiny-raster defocused copy of the photo, stretched by CSS. Draws once
+ * per mount: downsample the source through a halving chain (each bilinear
+ * pass is a box filter; chained they approximate a gaussian prefilter),
+ * then a small blur+saturate baked in via ctx.filter where supported —
+ * older Safari just keeps the chain's softness and loses the +20%
+ * saturation, which the stretch hides. The draw pads the destination past
+ * the canvas edge so the blur never samples transparency: no dark rim
+ * after the upscale. Cached sources draw in the layout phase and appear
+ * fully formed on the first frame (the portal-overlay handoff); network
+ * loads fade in over 300ms.
+ */
+function WashCanvas({
+  src,
+  backing,
+  sigma,
+  saturate = 1,
+  slice,
+  fade,
+  className = "",
+  style,
+}: {
+  src: string;
+  backing: number;
+  sigma: number;
+  saturate?: number;
+  /** Sample only the outer quarter of the photo along the given axis —
+   *  the full-mode fills extend pure background, never the subject. */
+  slice?: { axis: "x" | "y"; side: "start" | "end" };
+  /** Bake an alpha falloff toward one canvas-space edge (the old CSS blur
+   *  feathered an element's outer rim for free; an opaque canvas box ends
+   *  in a hard line). Side is in CANVAS space — callers that flip the
+   *  element pass the pre-flip side. */
+  fade?: { axis: "x" | "y"; side: "start" | "end" };
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [phase, setPhase] = useState<"empty" | "faded-in" | "instant">("empty");
+  const sliceAxis = slice?.axis;
+  const sliceSide = slice?.side;
+  const fadeAxis = fade?.axis;
+  const fadeSide = fade?.side;
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let cancelled = false;
+    const img = new Image();
+    img.src = src;
+
+    const draw = (instant: boolean) => {
+      if (cancelled || !img.naturalWidth || !img.naturalHeight) return;
+      const nw = img.naturalWidth;
+      const nh = img.naturalHeight;
+      let sx = 0;
+      let sy = 0;
+      let sw = nw;
+      let sh = nh;
+      if (sliceAxis === "x") {
+        sw = nw / 4;
+        sx = sliceSide === "start" ? 0 : nw - sw;
+      } else if (sliceAxis === "y") {
+        sh = nh / 4;
+        sy = sliceSide === "start" ? 0 : nh - sh;
+      }
+      const aspect = sw / sh;
+      const bw = Math.max(2, Math.round(aspect >= 1 ? backing : backing * aspect));
+      const bh = Math.max(2, Math.round(aspect >= 1 ? backing / aspect : backing));
+      canvas.width = bw;
+      canvas.height = bh;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      // Halving chain toward the backing size before the final draw.
+      let source: CanvasImageSource = img;
+      let csx = sx;
+      let csy = sy;
+      let csw = sw;
+      let csh = sh;
+      while (csw >= bw * 4 && csh >= bh * 4) {
+        const step = document.createElement("canvas");
+        step.width = Math.max(2, Math.round(csw / 2));
+        step.height = Math.max(2, Math.round(csh / 2));
+        const stepCtx = step.getContext("2d");
+        if (!stepCtx) break;
+        stepCtx.drawImage(source, csx, csy, csw, csh, 0, 0, step.width, step.height);
+        source = step;
+        csx = 0;
+        csy = 0;
+        csw = step.width;
+        csh = step.height;
+      }
+      ctx.filter = `saturate(${saturate}) blur(${sigma}px)`;
+      // Overdraw past every edge so the blur kernel samples image pixels
+      // instead of transparency at the rim.
+      const pad = Math.ceil(sigma * 3);
+      ctx.drawImage(source, csx, csy, csw, csh, -pad, -pad, bw + pad * 2, bh + pad * 2);
+      if (fadeAxis && fadeSide) {
+        // Erase toward the faded edge over its outer 35%.
+        ctx.filter = "none";
+        const along = fadeAxis === "x" ? bw : bh;
+        const fadeStart = along * 0.65;
+        const coords: [number, number, number, number] =
+          fadeAxis === "x"
+            ? fadeSide === "end"
+              ? [fadeStart, 0, along, 0]
+              : [along - fadeStart, 0, 0, 0]
+            : fadeSide === "end"
+              ? [0, fadeStart, 0, along]
+              : [0, along - fadeStart, 0, 0];
+        const gradient = ctx.createLinearGradient(...coords);
+        gradient.addColorStop(0, "rgba(0,0,0,0)");
+        gradient.addColorStop(1, "rgba(0,0,0,1)");
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, bw, bh);
+        ctx.globalCompositeOperation = "source-over";
+      }
+      setPhase(instant ? "instant" : "faded-in");
+    };
+
+    if (img.complete && img.naturalWidth > 0) {
+      // Cached (the overlay/hero handoff): draw before first paint.
+      draw(true);
+    } else {
+      img
+        .decode()
+        .then(() => draw(false))
+        .catch(() => {
+          // decode() can reject on some cached/cross-origin combinations
+          // even though drawing works; fall back to the load event.
+          img.onload = () => draw(false);
+        });
+    }
+    return () => {
+      cancelled = true;
+      img.onload = null;
+    };
+  }, [src, backing, sigma, saturate, sliceAxis, sliceSide, fadeAxis, fadeSide]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden
+      className={`${className} ${
+        phase === "instant" ? "" : "transition-opacity duration-300"
+      } ${phase === "empty" ? "opacity-0" : "opacity-100"}`}
+      style={style}
+    />
+  );
+}
 
 export function AmbientImage({
   src,
@@ -198,15 +376,14 @@ export function AmbientImage({
         ? "mask-x-from-88%"
         : "mask-y-from-88%";
 
-  // One progressive-blur fill for the "full" layout: the photo's outer
+  // One progressive-defocus fill for the "full" layout: the photo's outer
   // quarter (background only — the subject lives in the middle half and is
-  // never sampled) stretched across the fill, stacked at the ramp's blur
-  // levels. Layers are oversized past every edge so the blur's own falloff
-  // rim lands outside the frame — and 256px under the photo, deeper than
-  // the feather can ever reach, so the rim can't show through it. Masks
-  // are written in the layers' pre-flip space: the mirror flip that makes
-  // the seam pixels continue the photo's edge also flips the gradient
-  // axis.
+  // never sampled) stretched across the fill, stacked at the ramp's wash
+  // levels. Layers are oversized past every edge so any sampling falloff
+  // lands outside the frame — and 256px under the photo, deeper than the
+  // feather can ever reach. Masks are written in the layers' pre-flip
+  // space: the mirror flip that makes the seam pixels continue the photo's
+  // edge also flips the gradient axis.
   const rampFill = (side: "start" | "end") => {
     const horizontal = fit === "tall";
     const overhang =
@@ -225,33 +402,32 @@ export function AmbientImage({
         : horizontal
           ? "to left"
           : "to top";
-    const slice = {
-      backgroundImage: `url(${resolvedSrc})`,
-      backgroundSize: horizontal ? "400% 100%" : "100% 400%",
-      backgroundPosition:
-        side === "start"
-          ? horizontal
-            ? "0% 50%"
-            : "50% 0%"
-          : horizontal
-            ? "100% 50%"
-            : "50% 100%",
-    };
     return (
       <div aria-hidden className="relative flex-1">
-        {FULL_BLUR_RAMP.map(({ blur, from, to }) => {
+        {WASH_RAMP.map(({ backing, sigma, visibility = "", from, to }) => {
           const mask =
             from == null
               ? undefined
               : `linear-gradient(${maskDir}, transparent ${from}%, black ${to}%)`;
           return (
+            // The overhang/flip/mask live on a div: a canvas is a replaced
+            // element, so inset offsets alone would leave it at its tiny
+            // intrinsic size instead of stretching it to the box.
             <div
-              key={blur}
-              className={`absolute ${overhang} bg-no-repeat ${blur} ${
+              key={backing}
+              className={`absolute ${overhang} ${visibility} ${
                 horizontal ? "-scale-x-100" : "-scale-y-100"
               }`}
-              style={{ ...slice, maskImage: mask, WebkitMaskImage: mask }}
-            />
+              style={{ maskImage: mask, WebkitMaskImage: mask }}
+            >
+              <WashCanvas
+                src={resolvedSrc}
+                backing={backing}
+                sigma={sigma}
+                slice={{ axis: horizontal ? "x" : "y", side }}
+                className="absolute inset-0 h-full w-full"
+              />
+            </div>
           );
         })}
       </div>
@@ -321,41 +497,37 @@ export function AmbientImage({
             </div>
           ) : (
             <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {/* Halved blur radius below lg: the filter pads its raster
-                  region by a multiple of the radius, and 96px at 3x device
-                  pixels is the deepest single texture in the app. */}
-              <img
+              {/* Deep wash filling the whole frame behind the mirrors. */}
+              <WashCanvas
                 src={resolvedSrc}
-                alt=""
-                aria-hidden
-                className="absolute inset-0 h-full w-full scale-110 object-cover blur-[96px] saturate-[1.2] max-lg:blur-[48px]"
+                {...WASH_BACKDROP}
+                className="absolute inset-0 h-full w-full scale-110 object-cover"
               />
               <div className="absolute inset-0 flex items-center justify-center">
                 <div
                   className={`relative ${fit === "tall" ? "h-full" : "w-full"}`}
                 >
                   {/* Mirrored continuations, tucked a few px under the
-                      photo so their blur-softened rims stay hidden.
-                      Untinted: their seam pixels must match the photo's
-                      exactly. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                      photo so the seam blends. Untinted (no saturate):
+                      their seam pixels must match the photo's exactly.
+                      Each fades out toward its far edge, dissolving into
+                      the backdrop the way the old blur's soft rim did —
+                      fade sides are pre-flip (canvas space). */}
+                  <WashCanvas
                     src={resolvedSrc}
-                    alt=""
-                    aria-hidden
-                    className={`absolute blur-[28px] ${
+                    {...WASH_MIRROR}
+                    fade={{ axis: fit === "tall" ? "x" : "y", side: "end" }}
+                    className={`absolute ${
                       fit === "tall"
                         ? "top-0 right-[calc(100%-40px)] h-full w-auto max-w-none -scale-x-100"
                         : "left-0 bottom-[calc(100%-40px)] h-auto max-h-none w-full -scale-y-100"
                     }`}
                   />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <WashCanvas
                     src={resolvedSrc}
-                    alt=""
-                    aria-hidden
-                    className={`absolute blur-[28px] ${
+                    {...WASH_MIRROR}
+                    fade={{ axis: fit === "tall" ? "x" : "y", side: "start" }}
+                    className={`absolute ${
                       fit === "tall"
                         ? "top-0 left-[calc(100%-40px)] h-full w-auto max-w-none -scale-x-100"
                         : "left-0 top-[calc(100%-40px)] h-auto max-h-none w-full -scale-y-100"

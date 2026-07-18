@@ -40,6 +40,25 @@ type Payload = {
  */
 type Phase = "idle" | "expanding" | "holding";
 
+// ─── Timing chain ────────────────────────────────────────────────────────
+// These interlock; move them together.
+// The clip-path expansion is the root of the chain.
+const EXPAND_S = 0.6;
+const EXPAND_EASE = [0.83, 0, 0.17, 1] as const;
+// Push fallback for when onAnimationComplete never fires (throttled
+// background tabs). Must exceed EXPAND_S * 1000 by a safe margin.
+const FALLBACK_COMMIT_MS = 850;
+// Overlay exit fade: fully gone ≈ destination mount + delay + duration.
+// PageShell's portal-arrival hold must outlast that sum.
+const EXIT_FADE_S = 0.3;
+const EXIT_DELAY_S = 0.08;
+// Ghost card dissolve; must finish before the expand reveals the replica.
+const GHOST_FADE_S = 0.3;
+// Post-commit grace for destinations without a PageShell.
+const HOLD_GRACE_MS = 600;
+// Absolute backstop for pushes that never commit at all.
+const COMMIT_BACKSTOP_MS = 8000;
+
 const TransitionContext = createContext<{
   openPortal: (payload: Payload) => void;
   finishTransition: () => void;
@@ -92,7 +111,10 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
       setPhase("holding");
       router.push(href);
       timers.current.push(
-        setTimeout(() => setPhase((c) => (c === "holding" ? "idle" : c)), 8000),
+        setTimeout(
+          () => setPhase((c) => (c === "holding" ? "idle" : c)),
+          COMMIT_BACKSTOP_MS,
+        ),
       );
     },
     [router, pathname],
@@ -106,7 +128,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
     if (phase !== "holding" || pathname === pushedFrom.current) return;
     const id = setTimeout(
       () => setPhase((c) => (c === "holding" ? "idle" : c)),
-      600,
+      HOLD_GRACE_MS,
     );
     return () => clearTimeout(id);
   }, [phase, pathname]);
@@ -137,7 +159,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
       clearTimers();
       setPayload(p);
       setPhase("expanding");
-      timers.current.push(setTimeout(() => commit(p.href), 1100));
+      timers.current.push(setTimeout(() => commit(p.href), FALLBACK_COMMIT_MS));
     },
     [reduce, router, commit],
   );
@@ -163,9 +185,13 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
             animate={{ clipPath: "inset(0px 0px 0px 0px round 0px)" }}
             exit={{
               opacity: 0,
-              transition: { duration: 0.45, ease: "easeOut", delay: 0.1 },
+              transition: {
+                duration: EXIT_FADE_S,
+                ease: "easeOut",
+                delay: EXIT_DELAY_S,
+              },
             }}
-            transition={{ duration: 0.8, ease: [0.83, 0, 0.17, 1] }}
+            transition={{ duration: EXPAND_S, ease: EXPAND_EASE }}
             onAnimationComplete={() => commit(payload.href)}
           >
             {/* Replica of the destination PageShell hero band so the
@@ -192,7 +218,7 @@ export function TransitionProvider({ children }: { children: ReactNode }) {
                 alt=""
                 initial={{ opacity: 1 }}
                 animate={{ opacity: 0 }}
-                transition={{ duration: 0.45, ease: "easeOut" }}
+                transition={{ duration: GHOST_FADE_S, ease: "easeOut" }}
                 className="absolute rounded-3xl object-cover"
                 style={{
                   top: payload.rect.top,

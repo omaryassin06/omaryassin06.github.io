@@ -102,8 +102,9 @@ export function PageShell({
       return () => cancelAnimationFrame(id);
     }
     // Portal arrivals hold just long enough for the overlay's exit fade to
-    // finish; direct loads give the hero zoom a moment to settle first.
-    const id = setTimeout(rise, viaPortal ? 900 : 1200);
+    // finish (mount + ~400ms with the current provider timings); direct
+    // loads give the hero zoom a moment to settle first.
+    const id = setTimeout(rise, viaPortal ? 600 : 900);
     return () => clearTimeout(id);
   }, [reduce, viaPortal, scrollTo]);
 
@@ -130,8 +131,12 @@ export function PageShell({
       if (!heroH) return;
       // Distance the spacer has scrolled past the viewport top, measured
       // from live layout so it can never drift from the painted position.
+      // Rounded to whole px: sub-pixel deltas would defeat the dedupe and
+      // relayout the band for movement nobody can see.
       const scrolled = Math.max(0, -spacer.getBoundingClientRect().top);
-      const h = Math.max(heroH * SETTLED_HERO_VISIBLE, heroH - scrolled);
+      const h = Math.round(
+        Math.max(heroH * SETTLED_HERO_VISIBLE, heroH - scrolled),
+      );
       if (h === lastHeight) return;
       lastHeight = h;
       band.style.height = `${h}px`;
@@ -189,11 +194,16 @@ export function PageShell({
           that would turn it into the band's scroll container and unpin it;
           the band clips its own image instead. */}
       <div ref={heroRef} className="relative h-[100svh]">
-        <div ref={bandRef} className="sticky top-0 h-[100svh] overflow-hidden">
+        {/* contain: the band's scroll-linked height writes relayout and
+            repaint only its own subtree, never the page around it. */}
+        <div
+          ref={bandRef}
+          className="sticky top-0 h-[100svh] overflow-hidden [contain:layout_paint]"
+        >
           <motion.div
             initial={reduce || viaPortal ? false : { scale: 1.06 }}
             animate={{ scale: 1 }}
-            transition={{ duration: 1.2, ease }}
+            transition={{ duration: 0.9, ease }}
             className="relative h-full w-full"
           >
             {/* measureRef: the crop-quality decision is judged against the
@@ -270,7 +280,7 @@ export function PageShell({
                 hidden: { y: "110%" },
                 visible: {
                   y: 0,
-                  transition: { duration: 0.9, delay: 0.1, ease },
+                  transition: { duration: 0.7, delay: 0.05, ease },
                 },
               }}
             >
@@ -283,7 +293,7 @@ export function PageShell({
         initial={reduce ? false : { opacity: 0 }}
         whileInView={{ opacity: 1 }}
         viewport={{ once: true }}
-        transition={{ duration: 0.8, delay: 0.3, ease }}
+        transition={{ duration: 0.5, delay: 0.15, ease }}
       >
         {children}
       </motion.div>
