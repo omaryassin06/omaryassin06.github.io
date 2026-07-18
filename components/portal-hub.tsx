@@ -127,7 +127,11 @@ export function PortalHub() {
           </motion.span>
         </span>
       </h1>
-      <div className="mt-[clamp(1.75rem,5svh,3rem)] grid flex-1 grid-cols-1 items-center gap-[clamp(1.25rem,4svh,2.5rem)] lg:mt-8 lg:grid-cols-12 lg:gap-12">
+      {/* Sub-lg the portal row takes ALL height left under the menu
+          (auto/1fr rows) and the card fills it via container units, so
+          the card grows and shrinks continuously with the window instead
+          of jumping at fixed clamp stops. */}
+      <div className="mt-[clamp(1.75rem,5svh,3rem)] grid flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] items-center gap-[clamp(1.25rem,4svh,2.5rem)] lg:mt-8 lg:grid-cols-12 lg:grid-rows-none lg:gap-12">
         <div className="lg:col-span-5">
           <nav aria-label="Main">
             <ul className="space-y-3">
@@ -196,7 +200,7 @@ export function PortalHub() {
           initial={reduce ? false : { opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.9, delay: 0.25, ease }}
-          className="lg:col-span-6 lg:col-start-7"
+          className="max-lg:min-h-0 max-lg:self-stretch max-lg:[container-type:size] lg:col-span-6 lg:col-start-7"
         >
           {/* The portal stays a portrait 3:4 card at every viewport and
               shrinks to fit. Width and height are BOTH explicit, derived
@@ -207,10 +211,10 @@ export function PortalHub() {
               keeps very narrow windows from overflowing horizontally. svh,
               not dvh, per the page-shell hero rule: the card must not
               change size mid-scroll when mobile browser chrome collapses. */}
-          <div className="mx-auto w-fit max-w-full">
+          <div className="mx-auto w-fit max-w-full max-lg:flex max-lg:h-full max-lg:flex-col max-lg:justify-center">
           <div
             ref={portalRef}
-            className="relative h-[clamp(180px,min(34svh,calc((100vw-2rem)*1.3333)),480px)] w-[clamp(135px,min(25.5svh,calc(100vw-2rem)),360px)] overflow-hidden rounded-3xl lg:h-[clamp(320px,62svh,700px)] lg:w-[clamp(240px,46.5svh,525px)] lg:max-w-full"
+            className="relative h-[clamp(180px,min(calc(100cqh-3.75rem),calc((100vw-2rem)*1.3333)),700px)] w-[clamp(135px,min(calc(75cqh-2.8125rem),calc(100vw-2rem)),525px)] overflow-hidden rounded-3xl lg:h-[clamp(320px,min(62svh,calc((min(50vw,700px)-3.5rem)*1.3333)),700px)] lg:w-[clamp(240px,min(46.5svh,calc(min(50vw,700px)-3.5rem)),525px)]"
           >
             {dimensions.map((dimension, i) => (
               <motion.div
