@@ -111,10 +111,12 @@ export function PortalHub() {
 
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-[1400px] flex-col px-4 pt-10 pb-12 sm:px-8 lg:pt-12">
-      {/* Sub-lg, the whole hub scales as one system: type, pills, spacing,
+      {/* Below md, the whole hub scales as one system: type, pills, spacing,
           and the portal card all track the viewport via clamps, so a
           shrinking window shrinks everything proportionally instead of
-          leaving full-size text over a thumbnail card. lg+ is untouched. */}
+          leaving full-size text over a thumbnail card. The side-by-side
+          layout holds from md (768px) up so the portal stays beside the
+          menu as long as the width allows; md+ desktop is untouched. */}
       <h1 className="text-[clamp(2.25rem,6.5vw,4.5rem)] font-medium tracking-tighter">
         <span className="block overflow-hidden pb-[0.08em]">
           <motion.span
@@ -127,12 +129,12 @@ export function PortalHub() {
           </motion.span>
         </span>
       </h1>
-      {/* Sub-lg the portal row takes ALL height left under the menu
+      {/* Below md the portal row takes ALL height left under the menu
           (auto/1fr rows) and the card fills it via container units, so
           the card grows and shrinks continuously with the window instead
           of jumping at fixed clamp stops. */}
-      <div className="mt-[clamp(1.75rem,5svh,3rem)] grid flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] items-center gap-[clamp(1.25rem,4svh,2.5rem)] lg:mt-8 lg:grid-cols-12 lg:grid-rows-none lg:gap-12">
-        <div className="lg:col-span-5">
+      <div className="mt-[clamp(1.75rem,5svh,3rem)] grid flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] items-center gap-[clamp(1.25rem,4svh,2.5rem)] md:mt-8 md:grid-cols-12 md:grid-rows-none md:gap-12">
+        <div className="md:col-span-5">
           <nav aria-label="Main">
             <ul className="space-y-3">
               {sections.map((section, i) => (
@@ -149,7 +151,7 @@ export function PortalHub() {
                     onMouseLeave={scheduleRest}
                     onFocus={() => focus(i)}
                     onBlur={scheduleRest}
-                    className={`inline-block text-[clamp(1.625rem,4.2vw,2.75rem)] leading-none font-medium tracking-tighter transition-colors duration-300 lg:text-[clamp(2rem,3.6vw,3rem)] ${
+                    className={`inline-block text-[clamp(1.625rem,4.2vw,2.75rem)] leading-none font-medium tracking-tighter transition-colors duration-300 md:text-[clamp(2rem,3.6vw,3rem)] ${
                       interacted && active === i
                         ? "text-foreground"
                         : interacted
@@ -167,7 +169,7 @@ export function PortalHub() {
             initial={reduce ? false : { opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.38, ease }}
-            className="mt-[clamp(1.5rem,4svh,3rem)] lg:mt-12"
+            className="mt-[clamp(1.5rem,4svh,3rem)] md:mt-12"
           >
             <p className="text-sm text-muted">Projects</p>
             <ul className="mt-4 flex flex-wrap gap-3">
@@ -182,7 +184,7 @@ export function PortalHub() {
                       onMouseLeave={scheduleRest}
                       onFocus={() => focus(index)}
                       onBlur={scheduleRest}
-                      className={`inline-block rounded-full border px-[clamp(0.875rem,1.6vw,1.25rem)] py-[clamp(0.45rem,0.9vw,0.625rem)] text-[clamp(0.8125rem,1.5vw,1rem)] transition-colors duration-300 lg:px-5 lg:py-2.5 lg:text-base ${
+                      className={`inline-block rounded-full border px-[clamp(0.875rem,1.6vw,1.25rem)] py-[clamp(0.45rem,0.9vw,0.625rem)] text-[clamp(0.8125rem,1.5vw,1rem)] transition-colors duration-300 md:px-5 md:py-2.5 md:text-base ${
                         interacted && active === index
                           ? "border-foreground bg-foreground text-background"
                           : "border-foreground/20 hover:border-foreground"
@@ -200,7 +202,7 @@ export function PortalHub() {
           initial={reduce ? false : { opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.9, delay: 0.25, ease }}
-          className="max-lg:min-h-0 max-lg:self-stretch max-lg:[container-type:size] lg:col-span-6 lg:col-start-7"
+          className="max-md:min-h-0 max-md:self-stretch max-md:[container-type:size] md:col-span-6 md:col-start-7"
         >
           {/* The portal stays a portrait 3:4 card at every viewport and
               shrinks to fit. Width and height are BOTH explicit, derived
@@ -211,10 +213,10 @@ export function PortalHub() {
               keeps very narrow windows from overflowing horizontally. svh,
               not dvh, per the page-shell hero rule: the card must not
               change size mid-scroll when mobile browser chrome collapses. */}
-          <div className="mx-auto w-fit max-w-full max-lg:flex max-lg:h-full max-lg:flex-col max-lg:justify-center">
+          <div className="mx-auto w-fit max-w-full max-md:flex max-md:h-full max-md:flex-col max-md:justify-center">
           <div
             ref={portalRef}
-            className="relative h-[clamp(180px,min(calc(100cqh-3.75rem),calc((100vw-2rem)*1.3333)),700px)] w-[clamp(135px,min(calc(75cqh-2.8125rem),calc(100vw-2rem)),525px)] overflow-hidden rounded-3xl lg:h-[clamp(320px,min(62svh,calc((min(50vw,700px)-3.5rem)*1.3333)),700px)] lg:w-[clamp(240px,min(46.5svh,calc(min(50vw,700px)-3.5rem)),525px)]"
+            className="relative h-[clamp(180px,min(calc(100cqh-3.75rem),calc((100vw-2rem)*1.3333)),700px)] w-[clamp(135px,min(calc(75cqh-2.8125rem),calc(100vw-2rem)),525px)] overflow-hidden rounded-3xl md:h-[clamp(320px,min(62svh,calc((min(50vw,700px)-3.5rem)*1.3333)),700px)] md:w-[clamp(240px,min(46.5svh,calc(min(50vw,700px)-3.5rem)),525px)]"
           >
             {dimensions.map((dimension, i) => (
               <motion.div
