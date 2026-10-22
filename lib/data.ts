@@ -139,14 +139,14 @@ export const projects: Project[] = [
     slug: "elafate",
     name: "Elafate",
     description:
-      "A job prep workspace: an AI career agent, a ranked job board, an application tracker, a resume builder and a weekly plan in one place.",
+      "An AI-powered job prep workspace: resume, job board, application tracker and a weekly plan in one place.",
     category: "Web app",
     year: "2026",
     seed: "elafate-workspace",
-    // Home in Elafate's public demo (elafate.com/landing/demo), dark theme.
+    // The live app as framed on elafate.com's landing page, over its gradient.
     image: "/images/elafate-hero.png",
-    // Same as Vociribe: the logo and nav rail sit on the left edge, so the
-    // portrait preview crops from there instead of the middle.
+    // The portrait preview crops from the left so it keeps the gradient
+    // edge, the logo and the nav rail instead of the middle of the app.
     previewPosition: "left top",
     link: "https://elafate.com",
     linkLabel: "elafate.com",
@@ -164,16 +164,14 @@ export const projects: Project[] = [
       "Docker",
     ],
     theme: {
-      bg: "#0d1318",
-      fg: "#edf3f7",
-      muted: "#9aabb8",
-      accent: "#2793cc",
+      bg: "#0f1324",
+      fg: "#eef1f8",
+      muted: "#a3abc4",
+      accent: "#4aa3df",
     },
     body: [
-      "Elafate is a workspace for getting your next job. Instead of juggling a resume doc, a handful of job boards, a tracking spreadsheet and a separate AI chat, everything lives in one place: an AI career agent, a ranked job board, an application tracker, a resume builder and a weekly plan.",
-      "Each week turns the search into concrete next steps: roles worth applying to, follow-ups on applications that have gone quiet, and prep for interviews that are coming up, with streaks and XP to keep the momentum going. The agent works across the whole workspace, so you can paste a job link and have it tracked, or ask it to tailor your resume for a role.",
-      "I'm building Elafate with a small team and have been one of its main engineers since May 2026. Most of my work is on the AI agent and the resume system: the agent's tools for editing resumes and the tracker with one-click undo, the approval step it takes before risky changes, and the safeguards that stop text in job postings from steering it. On the resume side, I built the editor that shows a resume exactly as it was uploaded and lets you edit it in place, along with the AI review. I've also worked on the weekly plan and much of the web app's interface.",
-      "The frontend is React and TypeScript, hosted on Cloudflare. The backend is a NestJS API on PostgreSQL through Prisma, with background jobs that keep postings from about 25,000 company job boards fresh, and an agent built on Mastra and OpenRouter. Stripe handles billing and WorkOS handles sign-in.",
+      "Elafate brings the whole job search into one workspace. Each week turns into concrete next steps: roles worth applying to, follow-ups on applications that have gone quiet, and prep for upcoming interviews. An AI career agent works across all of it, so you can paste a job link to track it or ask it to tailor your resume for a role.",
+      "I'm building Elafate end to end, from the interface to the AI agent. The agent edits resumes and the tracker with one-click undo, asks before risky changes, and is guarded against instructions hidden in job postings. The resume editor shows a resume exactly as it was uploaded and lets you edit it in place, with an AI review alongside.",
     ],
   },
   {
