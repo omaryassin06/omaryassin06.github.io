@@ -143,10 +143,11 @@ export const projects: Project[] = [
     category: "Web app",
     year: "2026",
     seed: "elafate-workspace",
-    // The live app as framed on elafate.com's landing page, over its gradient.
+    // Home in Elafate's public demo, dark mode, with the app's "Trail"
+    // wallpaper picked in Settings > Appearance.
     image: "/images/elafate-hero.png",
-    // The portrait preview crops from the left so it keeps the gradient
-    // edge, the logo and the nav rail instead of the middle of the app.
+    // The portrait preview crops from the left so it keeps the logo and the
+    // wallpapered nav rail instead of the middle of the app.
     previewPosition: "left top",
     link: "https://elafate.com",
     linkLabel: "elafate.com",
